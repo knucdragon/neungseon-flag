@@ -1,0 +1,122 @@
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS_SECRET: ${{ secrets.KS_PASS }}
+        run: |
+          # 비밀값(KS_B64, KS_PASS)이 있으면 그 키로 서명 → 업데이트 설치 가능
+          # 없으면 이번 빌드용 키를 새로 만듦 → 새 버전은 지우고 다시 설치해야 함
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_SECRET" ]; then
+            echo "$KS_B64" | base64 -d > ci/release.p12
+            echo "KS_PASS=$KS_PASS_SECRET" >> "$GITHUB_ENV"
+            echo "signing: fixed key" > ci/signing.txt
+          else
+            P=$(openssl rand -hex 16)
+            echo "::add-mask::$P"
+            keytool -genkeypair -keystore ci/release.p12 -storetype PKCS12 -alias neungseon -keyalg RSA -keysize 2048 -validity 36500 -storepass "$P" -keypass "$P" -dname "CN=neungseon, O=knucdragon, C=KR"
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+            echo "signing: one-time key (reinstall needed for updates)" > ci/signing.txt
+          fi
+      - name: Build APK
+        working-directory: android
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace :app:assembleRelease 2>&1 | tee ../build.log
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          mkdir -p flog && cp build.log flog/ 2>/dev/null || echo "no log" > flog/build.log
+          tail -c 60000 flog/build.log > flog/tail.log
+          cd flog
+          git init -q -b log
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "build log ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" log
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/neungseon-okp.apk
+          cp ci/signing.txt out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: out
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: bash ci/emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test
+          path: ci/out
+
+  publish:
+    needs: [build, emulator]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Publish APK and test screens to apk branch
+        run: |
+          mkdir -p pub
+          cp dl/apks/neungseon-okp.apk pub/
+          if [ -d dl/test ]; then mkdir -p pub/test && cp dl/test/* pub/test/ 2>/dev/null || true; fi
+          echo "build ${{ github.run_number }} · emulator: ${{ needs.emulator.result }}" > pub/BUILD.txt
+          cat dl/apks/signing.txt >> pub/BUILD.txt 2>/dev/null || true
+          cd pub
+          git init -q -b apk
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add .
+          git commit -q -m "build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk

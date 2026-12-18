@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+def vcode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'com.knucdragon.neungseon'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.knucdragon.neungseon'
+        minSdk 24
+        targetSdk 35
+        versionCode vcode
+        versionName "0.1.${vcode}"
+    }
+
+    signingConfigs {
+        // 서명 키는 저장소에 두지 않음 (공개 저장소) — 빌드 때 ci/release.p12를 만들거나 비밀값에서 꺼냄
+        release {
+            storeFile rootProject.file('../ci/release.p12')
+            storePassword System.getenv('KS_PASS') ?: 'local-only'
+            keyAlias 'neungseon'
+            keyPassword System.getenv('KS_PASS') ?: 'local-only'
+            storeType 'pkcs12'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// 게임 화면(www/index.html)을 앱 자산으로 복사
+tasks.register('copyWeb', Copy) {
+    from rootProject.file('../www')
+    include 'index.html'
+    into 'src/main/assets'
+}
+preBuild.dependsOn 'copyWeb'
