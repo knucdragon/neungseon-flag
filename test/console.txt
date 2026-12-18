@@ -1,0 +1,10 @@
+--------- beginning of main
+12-18 03:16:33.873  4173  4173 I Neungseon: LOG AT ready 4096 @4163
+12-18 03:16:38.610  4173  4173 I Neungseon: LOG AT start @4163
+12-18 03:16:44.616  4173  4173 I Neungseon: LOG AT music-title {"ctx":"running","cur":"title","wanted":"title","bufs":["title"]} @4163
+12-18 03:16:59.127  4173  4173 I Neungseon: LOG AT game 1 @4163
+12-18 03:16:59.131  4173  4173 I Neungseon: LOG AT music-game {"ctx":"running","cur":"battle","wanted":"battle","bufs":["battle","enemy"]} @4163
+12-18 03:17:05.097  4173  4173 I Neungseon: LOG AT selected @4163
+12-18 03:17:09.141  4173  4173 I Neungseon: LOG AT music-enemy {"ctx":"running","cur":"enemy","wanted":"enemy","bufs":["battle","enemy"]} @4163
+12-18 03:17:27.022  4173  4173 I Neungseon: LOG AT turn 2 player @4163
+12-18 03:17:32.758  4173  4173 I Neungseon: LOG AT done @4163

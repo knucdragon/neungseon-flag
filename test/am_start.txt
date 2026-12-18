@@ -1,0 +1,8 @@
+Starting: Intent { cmp=com.knucdragon.neungseon/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.knucdragon.neungseon/.MainActivity
+TotalTime: 2250
+WaitTime: 2275
+Complete
+started on try 1

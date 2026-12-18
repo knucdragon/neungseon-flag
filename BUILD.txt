@@ -1,0 +1,2 @@
+build 4 · emulator: success
+signing: one-time key (reinstall needed for updates)
