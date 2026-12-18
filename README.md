@@ -24,3 +24,9 @@
 - 공개 저장소라 서명 키를 올리지 않음
 - 저장소 비밀값 `KS_B64`(키 파일 base64)·`KS_PASS`가 있으면 그 키로 서명 → 새 버전을 덮어 설치 가능
 - 비밀값이 없으면 빌드마다 새 키로 서명 → 새 버전은 기존 앱을 지우고 설치 (저장된 진행도 지워짐)
+
+## 배경 음악
+- 직접 작곡한 5곡: 처음 화면 · 아군 턴 · 적 턴 · 승리 · 패배
+- `music/compose.py`가 악보(MIDI)를 만들고, `music/render.py`가 FluidR3 GM 음원으로 오케스트라 소리를 렌더링해 Opus로 저장
+- 반복 곡은 두 번 이어 렌더링한 뒤 두 번째 바퀴를 잘라 써서 이음매 없이 반복됨
+- 다시 만들기: `apt install fluidsynth fluid-soundfont-gm` → `pip install mido` → `python3 music/compose.py music/out && python3 music/render.py music/out` → `node build.mjs`

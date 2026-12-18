@@ -94,7 +94,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        web.evaluateJavascript("(window.__save && window.__save())", null);
+        // 진행 저장 + 배경 음악 멈춤
+        web.evaluateJavascript("(window.__save && window.__save()); (window.__pauseAudio && window.__pauseAudio())", null);
         web.onPause();
     }
 
@@ -102,6 +103,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("(window.__resumeAudio && window.__resumeAudio())", null);
         hideBars();
     }
 

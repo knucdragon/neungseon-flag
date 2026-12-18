@@ -24,7 +24,13 @@ execFileSync('pyftsubset', [
 ]);
 const font = readFileSync('.cache/font.woff2').toString('base64');
 
+// 배경 음악 (music/out/*.ogg — music/compose.py·render.py로 만듦)
+const meta = JSON.parse(readFileSync('music/out/meta.json', 'utf8'));
+const mus = {};
+for (const k of Object.keys(meta)) mus[k] = readFileSync(`music/out/${k}.ogg`).toString('base64');
+const musicJs = `window.__MUSIC=${JSON.stringify(mus)};window.__MUSIC_META=${JSON.stringify(meta)};`;
+
 let html = readFileSync('src/index.html', 'utf8');
-html = html.replace('/*FONT*/', () => font).replace('/*SCRIPT*/', () => js);
+html = html.replace('/*FONT*/', () => font).replace('/*MUSIC*/', () => musicJs).replace('/*SCRIPT*/', () => js);
 writeFileSync('www/index.html', html);
 console.log('www/index.html', (html.length / 1024).toFixed(0) + ' KB', 'font', (font.length / 1024).toFixed(0) + ' KB');

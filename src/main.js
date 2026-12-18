@@ -2,7 +2,7 @@
 import * as R from './rules.js';
 import { View } from './render.js';
 import { ALLIES, STORY, PEOPLE, ITEMS, WEAPON, TILE, MAX_TURN, OBJECTIVE, SPOTS, ASCII, W, H } from './data.js';
-import { play as snd, unlock, sfx, buzz } from './sfx.js';
+import { play as snd, unlock, sfx, buzz, music, preload, setMusicOn, pauseAll, resumeAll, musicState } from './sfx.js';
 
 const $ = (q) => document.querySelector(q);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,10 +18,11 @@ let view;
 let sel = null, inspect = null;
 let mode = 'idle', tkind = null, pend = null;
 let busy = false, screen = 'title';
-let settings = Object.assign({ fast: false, sound: true, intent: true }, store.get(SET_KEY) || {});
+let settings = Object.assign({ fast: false, sound: true, music: true, intent: true }, store.get(SET_KEY) || {});
 let saidDown = false;
 let disp = null; // 연출 중에 보여 줄 상태 (실제 상태는 이미 다음 턴)
 sfx.on = settings.sound;
+sfx.music = settings.music;
 
 const U = (id) => R.unitById(S, id);
 const info = (key) => ALLIES.find((a) => a.key === key);
@@ -62,7 +63,7 @@ const holdTargets = () => (S.cp >= 2 ? S.units.filter((t) => t.side === 'ally' &
 
 // ───────── 저장
 function save() { if (S && !S.result) store.set(SAVE_KEY, { S, turnStart }); }
-function saveSettings() { store.set(SET_KEY, settings); sfx.on = settings.sound; }
+function saveSettings() { store.set(SET_KEY, settings); sfx.on = settings.sound; setMusicOn(settings.music); }
 
 // ───────── 화면 갱신
 function refresh() {
@@ -627,9 +628,10 @@ async function runEvents(D, evs, sp, W8, sync, ovl) {
       }
       case 'item': await itemPopup(e.key); D.items.push(e.key); break;
       case 'say': await say(STORY[e.lines]); break;
-      case 'phase': D.phase = 'enemy'; hud(); await banner('적 턴', `${e.turn}턴`); break;
+      case 'phase': D.phase = 'enemy'; hud(); music('enemy'); await banner('적 턴', `${e.turn}턴`); break;
       case 'turn':
         D.turn = e.turn; D.phase = 'player';
+        music('battle');
         view.setFog(R.fogOn(D)); sync();
         await banner(`${e.turn}턴`, e.turn === MAX_TURN ? '마지막 턴 — 이번 적 턴만 버티면 승리' : '아군 턴');
         break;
@@ -650,6 +652,7 @@ function itemPopup(key) {
 async function finish() {
   const win = S.result.win;
   sel = null; refresh();
+  music(win ? 'victory' : 'defeat');
   await say(win ? STORY.victory : STORY.defeat);
   store.del(SAVE_KEY);
   const sc = R.score(S);
@@ -707,6 +710,7 @@ function openMenu() {
   openSheet(`<h3>메뉴</h3>
     <div class="opts">
       <label><input type="checkbox" data-set="fast" ${settings.fast ? 'checked' : ''}> 적 턴 빠르게</label>
+      <label><input type="checkbox" data-set="music" ${settings.music ? 'checked' : ''}> 배경 음악</label>
       <label><input type="checkbox" data-set="sound" ${settings.sound ? 'checked' : ''}> 효과음·진동</label>
       <label><input type="checkbox" data-set="intent" ${settings.intent ? 'checked' : ''}> 적 행동 예고 화살표</label>
     </div>
@@ -749,6 +753,7 @@ function showTitle() {
   const has = !!store.get(SAVE_KEY);
   $('#continue').hidden = !has;
   view.homeView();
+  music('title');
 }
 
 async function newGame() {
@@ -764,9 +769,11 @@ async function newGame() {
   view.homeView();
   refresh();
   save();
+  music('title'); preload('battle');
   await say(STORY.intro);
   if (my !== session) return;
   view.focus(9, 9, 600);
+  music('battle'); preload('enemy');
   await say(STORY.t1hint);
   if (my !== session) return;
   select('han');
@@ -782,10 +789,13 @@ function continueGame() {
   $('#title').hidden = true; $('#result').hidden = true; $('#hud').hidden = false;
   screen = 'game';
   refresh();
+  music('battle'); preload('enemy');
   banner(`${S.turn}턴`, '이어서 지휘');
 }
 
 window.__save = () => { save(); return true; };
+window.__pauseAudio = () => { pauseAll(); return true; };
+window.__resumeAudio = () => { resumeAll(); return true; };
 
 // ───────── 안드로이드 뒤로 가기
 window.__back = () => {
@@ -906,7 +916,9 @@ function bind() {
   $('#newgame').addEventListener('click', () => { unlock(); snd('ok'); newGame(); });
   $('#continue').addEventListener('click', () => { unlock(); snd('ok'); continueGame(); });
   $('#howto').addEventListener('click', () => { unlock(); openHelp(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); pauseAll(); } else resumeAll(); });
+  // 처음 누를 때 소리 장치를 깨움 (음악 시작)
+  document.addEventListener('pointerdown', () => unlock(), { capture: true, passive: true });
 }
 
 // ───────── 자동 시험 (에뮬레이터에서 adb로 켬)
@@ -915,14 +927,19 @@ window.__autotest = async () => {
   const log = (t) => console.log('AT ' + t);
   log('start');
   await view.wait(6000);
+  log('music-title ' + JSON.stringify(musicState()));
   const iv = setInterval(() => { if (dlgOpen()) nextLine(); const c = document.querySelector('#sheet:not([hidden]) [data-close]'); if (c) c.click(); }, 400);
   newGame();
   await view.wait(14000);
   log('game ' + S.turn);
+  log('music-game ' + JSON.stringify(musicState()));
   select('jang');
   await view.wait(6000);
   log('selected');
-  await endTurn(true);
+  const et = endTurn(true);
+  await view.wait(4000);
+  log('music-enemy ' + JSON.stringify(musicState()));
+  await et;
   await view.wait(2000);
   log('turn ' + S.turn + ' ' + S.phase);
   await view.wait(6000);
@@ -944,6 +961,6 @@ function boot() {
   showTitle();
   window.__ready = true;
   console.log('AT ready ' + view.renderer.capabilities.maxTextureSize);
-  window.__dbg = { get S() { return S; }, R, view, select, onTap, endTurn, act, openPredict, U, newGame: () => newGame(), tap: (x, z) => { const u = R.unitAt(S, x, z); handle(u && (u.side === 'ally' || visSet(S).has(u.id)) ? u : null, { x, z }); }, skip: () => { while (dlgOpen()) nextLine(); }, get busy() { return busy; }, settings, play: async (before, evs) => { busy = true; refresh(); await playEvents(R.clone(before), evs); busy = false; R.updateSeen(S); save(); if (S.result) { await finish(); return; } refresh(); }, get screen() { return screen; } };
+  window.__dbg = { get S() { return S; }, R, view, select, onTap, endTurn, act, openPredict, U, newGame: () => newGame(), tap: (x, z) => { const u = R.unitAt(S, x, z); handle(u && (u.side === 'ally' || visSet(S).has(u.id)) ? u : null, { x, z }); }, skip: () => { while (dlgOpen()) nextLine(); }, get busy() { return busy; }, settings, play: async (before, evs) => { busy = true; refresh(); await playEvents(R.clone(before), evs); busy = false; R.updateSeen(S); save(); if (S.result) { await finish(); return; } refresh(); }, get screen() { return screen; }, musicState };
 }
 boot();

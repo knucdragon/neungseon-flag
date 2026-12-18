@@ -11,3 +11,6 @@ ci/*.p12
 *.keystore
 ci/out/
 build.log
+music/out/*.wav
+music/out/*.mid
+music/out/*.png

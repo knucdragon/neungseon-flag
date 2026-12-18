@@ -1,0 +1,32 @@
+{
+ "title": {
+  "bpm": 72,
+  "beats": 128,
+  "loop": true,
+  "sec": 106.66666666666667
+ },
+ "battle": {
+  "bpm": 112,
+  "beats": 144,
+  "loop": true,
+  "sec": 77.14285714285714
+ },
+ "enemy": {
+  "bpm": 92,
+  "beats": 96,
+  "loop": true,
+  "sec": 62.608695652173914
+ },
+ "victory": {
+  "bpm": 100,
+  "beats": 17,
+  "loop": false,
+  "sec": 10.2
+ },
+ "defeat": {
+  "bpm": 60,
+  "beats": 18,
+  "loop": false,
+  "sec": 18.0
+ }
+}
