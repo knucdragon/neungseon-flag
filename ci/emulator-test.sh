@@ -16,7 +16,13 @@ shot() { adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "$OUT/$1.p
 waitfor() { for i in $(seq 1 ${2:-90}); do adb logcat -d -s Neungseon:I | grep -q "AT $1" && return 0; sleep 1; done; echo "timeout $1" >> "$OUT/timeouts.txt"; return 1; }
 
 adb logcat -c
-adb shell am start -n $APP/.MainActivity --ez autotest true
+# 에뮬레이터가 막 켜졌을 때 실행이 씹히는 경우가 있어 확인 후 다시 띄움
+sleep 8
+for t in 1 2 3; do
+  adb shell am start -W -n $APP/.MainActivity --ez autotest true >> "$OUT/am_start.txt" 2>&1
+  sleep 10
+  if adb shell pidof $APP > /dev/null 2>&1; then echo "started on try $t" >> "$OUT/am_start.txt"; break; fi
+done
 waitfor ready 150
 sleep 4
 shot 01_title
